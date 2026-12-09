@@ -160,10 +160,37 @@ git rm --cached -- Secrets.h
 This command does not remove credentials from earlier commits. Replace any token
 or password that has already been published.
 
-## Tests
+## Tests and continuous integration
 
-Tests cover local playback progress, pausing, duration limits, `millis()` rollover,
-artwork caching, and retry timing.
+[GitHub Actions](https://github.com/bpereda/Spotify-Display-Esp32/actions/workflows/ci.yml)
+runs two independent checks on pushes to `main`, pull requests, and manual runs:
+
+| Check | What it verifies |
+| --- | --- |
+| Unit tests and coverage | Playback timing, pausing, duration limits, `millis()` rollover, artwork caching, and retry deadlines |
+| ESP32 compilation | All firmware sources compile for `esp32:esp32:esp32` with pinned dependencies |
+
+The build uses `Secrets.example.h` as placeholder credentials in an isolated
+staging directory. It does not connect to Spotify, upload firmware, or require
+GitHub repository secrets. Your local `Secrets.h` is not copied or changed.
+
+### Viewing coverage
+
+1. Open the repository's **Actions** tab and select **Tests and ESP32 build**.
+2. Open a completed run. Its **Summary** contains the coverage table.
+3. Download the **playback-coverage** artifact from the run's artifacts section.
+4. Extract it and open `index.html` to inspect covered lines and branches.
+
+The artifact also includes a Cobertura XML report and a Markdown summary. Reports
+are retained for 14 days. The workflow requires 100% line and branch coverage for
+`PlaybackState.h`, the production logic exercised by these tests.
+
+**Coverage is limited to `PlaybackState.h`, not the entire firmware.** Display
+rendering, networking, token refresh, and JPEG decoding are not exercised by these
+host tests. Compilation checks do not produce runtime coverage. Those components
+still require additional integration tests or checks on the device.
+
+### Running unit tests locally
 
 From the project directory on macOS:
 
@@ -172,11 +199,43 @@ clang++ -std=c++11 -Wall -Wextra -pedantic tests/playback_state_test.cpp -o /tmp
 /tmp/spotify_state_test
 ```
 
-To compile using Arduino CLI with the board package installed:
+The checks remain active even if the compiler defines `NDEBUG`.
+
+### Generating coverage locally
+
+Install the coverage tool in a virtual environment outside the repository:
 
 ```bash
-arduino-cli compile --fqbn esp32:esp32:esp32 .
+python3 -m venv /tmp/spotify-test-tools
+/tmp/spotify-test-tools/bin/python -m pip install -r tests/requirements.txt
 ```
+
+On Linux with GCC and gcov installed:
+
+```bash
+PYTHON=/tmp/spotify-test-tools/bin/python bash tests/run_coverage.sh
+```
+
+On macOS with the Xcode command line tools installed:
+
+```bash
+CXX=clang++ GCOV="xcrun llvm-cov gcov" PYTHON=/tmp/spotify-test-tools/bin/python bash tests/run_coverage.sh
+```
+
+Open `build/coverage/index.html` for the report. Generated files stay under the
+ignored `build/` directory.
+
+### Compiling the firmware locally
+
+With Arduino CLI, the ESP32 board package, and the project libraries installed:
+
+```bash
+bash tests/compile_firmware.sh
+```
+
+The script stages the firmware in a directory matching `SpotifyClean.ino`, as
+required by Arduino, and substitutes example credentials for this build only.
+Board and library versions used by CI are recorded in `.github/workflows/ci.yml`.
 
 ## HTTPS connections
 
