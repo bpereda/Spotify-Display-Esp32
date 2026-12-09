@@ -1,0 +1,22 @@
+# Local credentials; commit Secrets.example.h instead.
+/Secrets.h
+.env
+.env.*
+!.env.example
+.spotify_tokens.json
+
+# Build outputs.
+/build/
+/build-*/
+*.bin
+*.elf
+*.map
+*.o
+*.a
+*.d
+
+# Editor, operating-system and backup files.
+.DS_Store
+*.bak
+*.swp
+*~
